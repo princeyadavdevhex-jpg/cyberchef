@@ -1,0 +1,35 @@
+name: Unzip CyberChef
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "CyberChef-11.6.0.zip"
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip
+        run: |
+          mkdir -p extracted_temp
+          unzip -q CyberChef-11.6.0.zip -d extracted_temp
+          # Agar zip ke andar ek single folder hai to uski cheezein root mein le aayein
+          SUBDIR=$(find extracted_temp -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          if [ -n "$SUBDIR" ] && [ -f "$SUBDIR/index.html" ]; then
+            cp -r "$SUBDIR"/* .
+          else
+            cp -r extracted_temp/* .
+          fi
+          rm -rf extracted_temp
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract CyberChef-11.6.0" || echo "No changes"
+          git push
+          
