@@ -1,35 +1,51 @@
-name: Unzip CyberChef
+name: Build CyberChef
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "CyberChef-11.6.0.zip"
 
 jobs:
-  extract:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Extract zip
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: CyberChef-11.6.0/package-lock.json
+
+      - name: Install dependencies and build prod
+        working-directory: CyberChef-11.6.0
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: |
-          mkdir -p extracted_temp
-          unzip -q CyberChef-11.6.0.zip -d extracted_temp
-          # Agar zip ke andar ek single folder hai to uski cheezein root mein le aayein
-          SUBDIR=$(find extracted_temp -mindepth 1 -maxdepth 1 -type d | head -n 1)
-          if [ -n "$SUBDIR" ] && [ -f "$SUBDIR/index.html" ]; then
-            cp -r "$SUBDIR"/* .
-          else
-            cp -r extracted_temp/* .
-          fi
-          rm -rf extracted_temp
-      - name: Commit extracted files
+          npm ci
+          npm run build
+
+      - name: Inspect build output
         run: |
+          ls -la CyberChef-11.6.0/
+          find CyberChef-11.6.0 -maxdepth 3 -name "index.html"
+
+      - name: Publish built site to gh-pages branch
+        run: |
+          OUT_DIR=$(find CyberChef-11.6.0 -maxdepth 3 -name "index.html" -exec dirname {} \; | head -n 1)
+          echo "Found build folder: $OUT_DIR"
+          rm -rf /tmp/cyberchef-dist
+          cp -r "$OUT_DIR" /tmp/cyberchef-dist
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout --orphan gh-pages
+          git reset --hard
+          cp -r /tmp/cyberchef-dist/. .
+          echo "CyberChef live" > .nojekyll
           git add -A
-          git commit -m "Extract CyberChef-11.6.0" || echo "No changes"
-          git push
+          git commit -m "Deploy CyberChef 11.6.0 static build"
+          git push -f origin gh-pages
           
