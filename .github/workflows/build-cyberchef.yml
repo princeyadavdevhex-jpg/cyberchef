@@ -26,11 +26,6 @@ jobs:
           npm ci
           npm run build
 
-      - name: Inspect build output
-        run: |
-          ls -la CyberChef-11.6.0/
-          find CyberChef-11.6.0 -maxdepth 3 -name "index.html"
-
       - name: Publish built site to gh-pages branch
         run: |
           OUT_DIR=$(find CyberChef-11.6.0 -maxdepth 3 -name "index.html" -exec dirname {} \; | head -n 1)
